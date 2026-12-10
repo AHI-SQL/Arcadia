@@ -1,13 +1,13 @@
-﻿package com.utt.nf20.view;
+package com.utt.nf20.view;
 
 import com.utt.nf20.graph.SchedulingAlgorithm;
 import com.utt.nf20.model.InstanceGraph;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
@@ -19,10 +19,11 @@ import javax.swing.table.DefaultTableModel;
  * @author JALOUZET Jeremie
  * @author XU Jiahuan
  */
-public class MainWindow extends javax.swing.JFrame
+public final class MainWindow extends javax.swing.JFrame
 {
-	private InstanceGraph instanceGraph = null;
-	private SchedulingAlgorithm schedulingAlgorithm;
+	private static final long serialVersionUID = 1L;
+
+	private transient InstanceGraph instanceGraph;
 
 	public MainWindow()
 	{
@@ -34,87 +35,110 @@ public class MainWindow extends javax.swing.JFrame
 
 	private void chooseInstanceFile()
 	{
-		if (fileChooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
+		if (fileChooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
 		{
-			try
-			{
-				instanceGraph = new InstanceGraph(fileChooser.getSelectedFile());
-				shortestPathPanel.setVisible(true);
-			}
-			catch (FileNotFoundException ex)
-			{
-				Logger.getLogger(MainWindow.class.getName()).log(Level.SEVERE, null, ex);
-			}
-			catch (IOException ex)
-			{
-				Logger.getLogger(MainWindow.class.getName()).log(Level.SEVERE, null, ex);
-			}
+			return;
+		}
 
-			nodesLabel.setText(String.valueOf(instanceGraph.getNumberOfNodes()));
-			arcsLabel.setText(String.valueOf(instanceGraph.getNumberOfArcs()));
+		try
+		{
+			instanceGraph = new InstanceGraph(fileChooser.getSelectedFile());
+		}
+		catch (IOException ex)
+		{
+			showError("Cannot read the instance file", ex);
+			return;
+		}
 
-			clearTableModel((DefaultTableModel) minimalCostsTable.getModel());
-			DefaultTableModel defaultTableModel = (DefaultTableModel) edgeListTable.getModel();
-			clearTableModel(defaultTableModel);
-			nodesComboBox.removeAllItems();
+		nodesLabel.setText(String.valueOf(instanceGraph.getNumberOfNodes()));
+		arcsLabel.setText(String.valueOf(instanceGraph.getNumberOfArcs()));
 
-			for (int i = 0; i < instanceGraph.getAdjacencyMatrix().length; i++)
+		((DefaultTableModel) minimalCostsTable.getModel()).setRowCount(0);
+		DefaultTableModel edgeListModel = (DefaultTableModel) edgeListTable.getModel();
+		edgeListModel.setRowCount(0);
+		nodesComboBox.removeAllItems();
+
+		int[][] adjacencyMatrix = instanceGraph.getAdjacencyMatrix();
+		for (int origin = 0; origin < adjacencyMatrix.length; origin++)
+		{
+			for (int destination = 0; destination < adjacencyMatrix[origin].length; destination++)
 			{
-				for (int j = 0; j < instanceGraph.getAdjacencyMatrix()[i].length; j++)
+				if (adjacencyMatrix[origin][destination] != InstanceGraph.INFINITE_COST)
 				{
-					if (instanceGraph.getAdjacencyMatrix()[i][j] != InstanceGraph.INFINITE_COST)
-					{
-						Object[] row = {i, j, instanceGraph.getAdjacencyMatrix()[i][j]};
-						defaultTableModel.addRow(row);
-					}
+					edgeListModel.addRow(new Object[] {origin, destination, adjacencyMatrix[origin][destination]});
 				}
 			}
-			for (int i = 0; i < instanceGraph.getNumberOfNodes(); i++)
-			{
-				nodesComboBox.addItem(String.valueOf(i));
-			}
 		}
-	}
 
-	private void clearTableModel(DefaultTableModel tableModel)
-	{
-		for (int i = tableModel.getRowCount(); i > 0; --i)
+		for (int node = 0; node < instanceGraph.getNumberOfNodes(); node++)
 		{
-			tableModel.removeRow(i - 1);
+			nodesComboBox.addItem(String.valueOf(node));
 		}
+
+		shortestPathPanel.setVisible(true);
 	}
 
 	private void displayMinimalCosts(int initialNode, int[] costs)
 	{
-		DefaultTableModel defaultTableModel = (DefaultTableModel) minimalCostsTable.getModel();
-		clearTableModel(defaultTableModel);
+		DefaultTableModel minimalCostsModel = (DefaultTableModel) minimalCostsTable.getModel();
+		minimalCostsModel.setRowCount(0);
 
-		for (int i = 0; i < costs.length; i++)
+		for (int node = 0; node < costs.length; node++)
 		{
-			Object[] row = {initialNode, i, costs[i]};
-			defaultTableModel = (DefaultTableModel) minimalCostsTable.getModel();
-			defaultTableModel.addRow(row);
+			Object cost = costs[node] == InstanceGraph.INFINITE_COST ? "unreachable" : costs[node];
+			minimalCostsModel.addRow(new Object[] {initialNode, node, cost});
 		}
 	}
 
-	private void runBellmanAlgorithm()
+	private void runShortestPathAlgorithm(boolean useBellman)
 	{
-		if (instanceGraph != null)
+		if (instanceGraph == null || nodesComboBox.getSelectedItem() == null)
 		{
-			int initialNode = Integer.parseInt(nodesComboBox.getSelectedItem().toString());
-			int[] costs = instanceGraph.runBellmanAlgorithm(initialNode);
+			return;
+		}
+
+		int initialNode = Integer.parseInt((String) nodesComboBox.getSelectedItem());
+		try
+		{
+			int[] costs = useBellman
+					? instanceGraph.runBellmanAlgorithm(initialNode)
+					: instanceGraph.runDijkstraAlgorithm(initialNode);
 			displayMinimalCosts(initialNode, costs);
+		}
+		catch (IllegalStateException ex)
+		{
+			showError("Cannot compute the shortest paths", ex);
 		}
 	}
 
-	private void runDijkstraAlgorithm()
+	private void computeMinimumDuration()
 	{
-		if (instanceGraph != null)
+		if (fileChooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
 		{
-			int initialNode = Integer.parseInt(nodesComboBox.getSelectedItem().toString());
-			int[] costs = instanceGraph.runDijkstraAlgorithm(initialNode);
-			displayMinimalCosts(initialNode, costs);
+			return;
 		}
+
+		try
+		{
+			SchedulingAlgorithm schedulingAlgorithm = new SchedulingAlgorithm(fileChooser.getSelectedFile());
+			minimumDurationLabel.setText(String.format(
+					"The minimum duration for this project is: %d", schedulingAlgorithm.findMinimumDuration()));
+		}
+		catch (IOException ex)
+		{
+			minimumDurationLabel.setText("");
+			showError("Cannot read the scheduling file", ex);
+		}
+		catch (IllegalStateException ex)
+		{
+			minimumDurationLabel.setText("");
+			showError("Cannot compute the minimum duration", ex);
+		}
+	}
+
+	private void showError(String title, Exception ex)
+	{
+		JOptionPane.showMessageDialog(this, ex.getMessage(), title, JOptionPane.ERROR_MESSAGE);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -132,7 +156,7 @@ public class MainWindow extends javax.swing.JFrame
 		edgeListTable = new javax.swing.JTable();
 		edgeListLabel = new javax.swing.JLabel();
 		originVertexLabel = new javax.swing.JLabel();
-		nodesComboBox = new javax.swing.JComboBox();
+		nodesComboBox = new javax.swing.JComboBox<String>();
 		runBellmanButton = new javax.swing.JButton();
 		runDijkstraButton = new javax.swing.JButton();
 		shortestPathsLabel = new javax.swing.JLabel();
@@ -207,11 +231,12 @@ public class MainWindow extends javax.swing.JFrame
 				"Origin", "Destination", "Cost"
 			}
 		) {
-			Class[] types = new Class [] {
+			Class<?>[] types = new Class<?>[] {
 				java.lang.Integer.class, java.lang.Integer.class, java.lang.Integer.class
 			};
 
-			public Class getColumnClass(int columnIndex)
+			@Override
+			public Class<?> getColumnClass(int columnIndex)
 			{
 				return types[columnIndex];
 			}
@@ -255,11 +280,12 @@ public class MainWindow extends javax.swing.JFrame
 				"Origin", "Destination", "Minimum cost"
 			}
 		) {
-			Class[] types = new Class [] {
+			Class<?>[] types = new Class<?>[] {
 				java.lang.Integer.class, java.lang.Integer.class, java.lang.Integer.class
 			};
 
-			public Class getColumnClass(int columnIndex)
+			@Override
+			public Class<?> getColumnClass(int columnIndex)
 			{
 				return types[columnIndex];
 			}
@@ -487,26 +513,20 @@ public class MainWindow extends javax.swing.JFrame
 
 	private void runBellmanButtonActionPerformed(java.awt.event.ActionEvent evt)
 	{
-		runBellmanAlgorithm();
+		runShortestPathAlgorithm(true);
 	}
 
 	private void runDijkstraButtonActionPerformed(java.awt.event.ActionEvent evt)
 	{
-		runDijkstraAlgorithm();
+		runShortestPathAlgorithm(false);
 	}
 
 	private void chooseSchedulingFileButtonActionPerformed(java.awt.event.ActionEvent evt)
 	{
-		if (fileChooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
-		{
-			schedulingAlgorithm = new SchedulingAlgorithm(fileChooser.getSelectedFile().toString());
-			minimumDurationLabel.setText(String.format(
-					"The minimum duration for this project is: %d ",
-					schedulingAlgorithm.findMaximumDuration()));
-		}
+		computeMinimumDuration();
 	}
 
-	public static void main(String args[])
+	public static void main(String[] args)
 	{
 		try
 		{
@@ -542,7 +562,7 @@ public class MainWindow extends javax.swing.JFrame
 	private javax.swing.JScrollPane minimalCostsScrollPane;
 	private javax.swing.JTable minimalCostsTable;
 	private javax.swing.JLabel minimumDurationLabel;
-	private javax.swing.JComboBox nodesComboBox;
+	private javax.swing.JComboBox<String> nodesComboBox;
 	private javax.swing.JLabel nodesLabel;
 	private javax.swing.JPanel nodesPanel;
 	private javax.swing.JLabel originVertexLabel;

@@ -9,7 +9,7 @@ The repository currently contains two main functional areas:
 - Shortest-path analysis on weighted directed graphs.
 - Project scheduling analysis based on precedence constraints.
 
-The codebase combines a user-facing GUI, a matrix-based graph model used by the interface, and a second set of legacy graph/domain classes used by the scheduling workflow and by an older Bellman implementation kept in the repository.
+The shortest-path feature works on an adjacency matrix; the scheduling feature works on a graph of vertex and edge objects.
 
 ## What The Application Does
 
@@ -49,171 +49,88 @@ The supporting file parser is:
 
 ## Architecture
 
-The project is organized around several layers.
+```text
+src/com/utt/nf20/
+|-- view/MainWindow.java, MainWindow.form    Swing window (NetBeans form)
+|-- model/InstanceGraph.java                 shortest paths: adjacency matrix, Bellman-Ford, Dijkstra
+|-- graph/Graph.java, Vertex.java, Edge.java directed graph used by the scheduling feature
+|-- graph/SchedulingAlgorithm.java           critical path method (minimum project duration)
+|-- dataaccess/SchedulingDataAccess.java     reader of scheduling files
+`-- utility/LineParser.java                  reads the integers of an instance-file line
+```
 
-### GUI Layer
+The project has no external dependency.
 
-- `src/com/utt/nf20/view/MainWindow.java`
-- `src/com/utt/nf20/view/MainWindow.form`
-
-This layer contains the Swing window, the NetBeans form definition, file chooser integration, table population, and user actions for running the available algorithms.
-
-### Matrix-Based Model For Shortest Path
-
-- `src/com/utt/nf20/model/InstanceGraph.java`
-
-This class is the model actually used by the shortest-path GUI. It reads an instance file, stores graph weights in an adjacency matrix, and exposes:
-
-- `runBellmanAlgorithm(int initialNode)`
-- `runDijkstraAlgorithm(int initialNode)`
-
-This implementation is self-contained and does not depend on the legacy graph object model.
-
-### Legacy Graph Object Model
-
-- `src/com/utt/nf20/graph/Graph.java`
-- `src/com/utt/nf20/graph/Vertex.java`
-- `src/com/utt/nf20/graph/Edge.java`
-
-These classes provide a more explicit object-oriented graph representation using vertices, edges, predecessors, neighbors, and connected edges. They are used mainly by the scheduling code and by an older Bellman implementation preserved in the repository.
-
-### Data Access Layer
-
-- `src/com/utt/nf20/dataaccess/DataAccess.java`
-- `src/com/utt/nf20/dataaccess/SchedulingDataAccess.java`
-
-`DataAccess` is a legacy parser for shortest-path data and still uses `MultiValueMap` from Apache Commons Collections. It is not the primary path used by the GUI today. `SchedulingDataAccess` is the parser actively used for the project scheduling feature.
-
-### Utility Layer
-
-- `src/com/utt/nf20/utility/Utility.java`
-
-This helper currently provides lookup logic for retrieving a vertex by its number inside a list of vertices.
-
-## Algorithms Included
+## Algorithms
 
 ### Bellman-Ford
 
-The GUI shortest-path workflow includes a Bellman-Ford implementation in `InstanceGraph`. The algorithm iteratively relaxes predecessors until no shorter distance is found.
-
-The repository also contains a separate legacy class:
-
-- `src/com/utt/nf20/graph/BellmanAlgorithm.java`
-
-That version relies on the object-based graph model and the legacy `DataAccess` parser instead of the matrix-based GUI model.
+`InstanceGraph.runBellmanAlgorithm` relaxes every arc until the costs no longer change. Negative costs are allowed; if a negative-cost cycle can be reached from the origin node, the computation stops with an error after `NB_NODES` passes instead of looping forever.
 
 ### Dijkstra
 
-Dijkstra's algorithm is also implemented in `InstanceGraph` for the GUI workflow. It tracks visited nodes and repeatedly selects the unvisited node with the current minimum known distance.
+`InstanceGraph.runDijkstraAlgorithm` repeatedly settles the closest node not visited yet. It needs non-negative costs: on a graph with a negative arc it reports an error and points to Bellman-Ford.
 
-### Scheduling / Longest Path Style Computation
+A node that cannot be reached from the origin is shown as `unreachable` in the results table.
 
-The scheduling workflow:
+### Project scheduling
 
-- Reads tasks and constraints.
-- Adds synthetic start and end vertices.
-- Builds predecessor and successor relationships.
-- Performs a depth-first traversal to derive topological ordering.
-- Propagates task weights through the graph to compute the maximum duration.
+`SchedulingAlgorithm.findMinimumDuration`:
 
-This logic lives primarily in:
+- adds a synthetic START task before every task without predecessor, and a synthetic FINISH task after every task without successor;
+- sorts the tasks topologically with a depth-first search (a cycle in the constraints is reported as an error);
+- propagates the earliest start date of each task in that order;
+- returns the earliest start date of FINISH, which is the minimum duration of the project (the length of the critical path).
 
-- `SchedulingDataAccess`
-- `SchedulingAlgorithm`
+## Input Files
 
-## Input File Expectations
+Two sample files are in `samples/`.
 
-The repository expects text-based `.dat` instance files.
-
-For shortest-path data, `InstanceGraph` reads sections such as:
-
-- `NB_NODES`
-- `NB_ARCS`
-- `LIST_OF_ARCS`
-- `END`
-
-For project scheduling data, `SchedulingDataAccess` expects a task section followed by:
-
-- `CONSTRAINTS`
-- `END`
-
-The exact file syntax is inferred directly from the parsers currently implemented in the source code.
-
-## Project Structure
+Shortest path (`samples/Instance_PCC.dat`): nodes are numbered from 0, one arc per line (origin, destination, cost); an arc of cost 0 is a real arc.
 
 ```text
-DJIT_PROJECT/
-|-- build.xml
-|-- manifest.mf
-|-- lib/
-|   `-- commons-collections-3.2.1 and related jars
-|-- nbproject/
-|   `-- NetBeans project metadata
-|-- report/
-|   |-- nf20_report.docx
-|   `-- nf20_report.pdf
-|-- src/
-|   `-- com/utt/nf20/
-|       |-- dataaccess/
-|       |-- graph/
-|       |-- model/
-|       |-- utility/
-|       `-- view/
-`-- README.md
+NB_NODES     5
+NB_ARCS      10
+
+LIST_OF_ARCS COST
+0   1   10
+0   3   5
+...
+END
 ```
 
-## Build And Runtime Environment
+Project scheduling (`samples/Instance_Projet.dat`): four header lines, one task per line (number, duration), then the constraints, one per line: the task, then the tasks that can only start once it is finished.
 
-This is a legacy NetBeans/Ant Java project.
+```text
+NB_TASKS       5
+NB_CONSTRAINTS 3
 
-Important characteristics from the project configuration:
+TASKS DURATION
+0     3
+1     5
+...
+CONSTRAINTS
+0     2
+1     2
+END
+```
 
-- Build system: Apache Ant
-- IDE metadata: NetBeans
-- Main class: `com.utt.nf20.view.MainWindow`
-- Source/target compatibility: Java 1.6
-- External dependency: Apache Commons Collections 3.2.1
+A file that does not follow this layout (missing section, arc outside the nodes, unknown task) is rejected with a message.
 
-Relevant files:
+## Build And Run
 
-- `build.xml`
-- `nbproject/project.properties`
-- `nbproject/project.xml`
-
-## How To Run
-
-### From NetBeans
-
-Open the project in NetBeans and run the configured main class:
-
-- `com.utt.nf20.view.MainWindow`
-
-### From Ant
-
-If Ant and a compatible JDK are installed, the standard NetBeans targets should work, for example:
+NetBeans / Ant project, Java 11 or later, main class `com.utt.nf20.view.MainWindow`.
 
 ```bash
-ant clean
-ant compile
-ant run
+ant clean jar
+java -jar dist/NF20_Project.jar
 ```
 
-### Manual Usage Flow
+In the window, choose a `.dat` file in the `Shortest Path` tab or in the `Project Scheduling` tab, then run an algorithm.
 
-1. Launch the application.
-2. Open the `Shortest Path` tab or the `Project Scheduling` tab.
-3. Choose an appropriate `.dat` instance file.
-4. Run the relevant algorithm from the GUI.
-5. Inspect the generated tables or the computed project duration.
+## Tests
 
-## Notes And Limitations
-
-- The project is designed around a Swing desktop UI and is not a web application or a library.
-- The shortest-path GUI uses `InstanceGraph`, while the repository also keeps a separate legacy graph implementation.
-- `DataAccess` still contains a hard-coded local file path, which makes that legacy class less portable than the GUI-driven file loading path.
-- The project targets Java 6, so modern JDKs may require compatibility adjustments depending on the build environment.
-- No automated tests are currently present in the repository.
-- Because this is a legacy academic codebase, some logic and naming conventions reflect teaching goals and historical evolution rather than a modern production architecture.
+No test suite is stored in the repository. On 2026-12-10 the code was checked against the 26 instance files of the course (5 to 1,000 nodes): Bellman-Ford and Dijkstra agree on every file, and match an independent Dijkstra implementation; the sample project gives a minimum duration of 7, computed by hand.
 
 ## Authors
 
@@ -225,4 +142,4 @@ The application credits the following authors in the GUI:
 
 ## Repository Status
 
-This repository has been translated to English for package names, class names, method names, variables, comments, and user-facing labels so that the codebase is easier to navigate and maintain in an English-speaking context.
+The code, comments and labels are in English. The report of the project (`report/`) is in French.

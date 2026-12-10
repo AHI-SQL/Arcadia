@@ -1,63 +1,35 @@
-﻿package com.utt.nf20.graph;
+package com.utt.nf20.graph;
 
 /**
- * Graph edge linking an origin vertex to a destination vertex.
+ * Weighted directed edge from an origin vertex to a destination vertex.
  *
  * @author ahi
  */
 public class Edge
 {
-	private Vertex originVertex;
-	private Vertex destinationVertex;
-	private int weight;
+	private final Vertex origin;
+	private final Vertex destination;
+	private final int weight;
 
-	public Edge()
+	public Edge(Vertex origin, Vertex destination, int weight)
 	{
-		this.originVertex = new Vertex();
-		this.destinationVertex = new Vertex();
-		this.weight = 0;
-	}
-
-	public Edge(Vertex originVertex, Vertex destinationVertex)
-	{
-		this.originVertex = originVertex;
-		this.destinationVertex = destinationVertex;
-	}
-
-	public Edge(Vertex originVertex, Vertex destinationVertex, int weight)
-	{
-		this.originVertex = originVertex;
-		this.destinationVertex = destinationVertex;
+		this.origin = origin;
+		this.destination = destination;
 		this.weight = weight;
+	}
+
+	public Vertex getOrigin()
+	{
+		return origin;
+	}
+
+	public Vertex getDestination()
+	{
+		return destination;
 	}
 
 	public int getWeight()
 	{
 		return weight;
-	}
-
-	public void setWeight(int weight)
-	{
-		this.weight = weight;
-	}
-
-	public Vertex getDestinationVertex()
-	{
-		return destinationVertex;
-	}
-
-	public void setDestinationVertex(Vertex destinationVertex)
-	{
-		this.destinationVertex = destinationVertex;
-	}
-
-	public Vertex getOriginVertex()
-	{
-		return originVertex;
-	}
-
-	public void setOriginVertex(Vertex originVertex)
-	{
-		this.originVertex = originVertex;
 	}
 }

@@ -1,190 +1,171 @@
-﻿package com.utt.nf20.dataaccess;
+package com.utt.nf20.dataaccess;
 
-import com.utt.nf20.graph.Edge;
 import com.utt.nf20.graph.Graph;
 import com.utt.nf20.graph.Vertex;
-import com.utt.nf20.utility.Utility;
+import com.utt.nf20.utility.LineParser;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.StringTokenizer;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
- * Loads project-scheduling data from a constraint file.
+ * Reads a project-scheduling instance file and builds its precedence graph.
+ * <p>
+ * Layout of the file:
+ * <pre>
+ * NB_TASKS       5
+ * NB_CONSTRAINTS 3
+ *
+ * TASKS DURATION
+ * 0     3          (task number, then its duration)
+ * ...
+ * CONSTRAINTS
+ * 0     2          (task 2 can only start once task 0 is finished)
+ * ...
+ * END
+ * </pre>
+ * Each task becomes a vertex weighted by its duration. Two synthetic tasks of duration 0 frame the
+ * graph: START precedes every task without predecessor, and every task without successor precedes
+ * FINISH. Every edge leaving a task carries the duration of that task.
  *
  * @author ahi
  */
 public class SchedulingDataAccess
 {
-	private BufferedReader fileReader;
-	private String currentLine = "";
-	private int vertexNumber = 0;
-	private ArrayList<Vertex> vertices = new ArrayList<Vertex>();
-	private ArrayList<Edge> edges = new ArrayList<Edge>();
-	private Vertex startVertex;
-	private Vertex endVertex;
-	private Vertex dummyStartVertex;
-	private Vertex dummyEndVertex;
-	private Graph schedulingGraph = new Graph();
+	private static final int START_VERTEX_NUMBER = -1;
+	private static final int FINISH_VERTEX_NUMBER = -2;
+	private static final int HEADER_LINE_COUNT = 4;
+	private static final String CONSTRAINTS_SECTION = "CONSTRAINTS";
+	private static final String END_SECTION = "END";
 
-	public SchedulingDataAccess(String fileName)
-	{
-		readEdgesFromFile(fileName);
-		buildPredecessorSuccessorLinks();
-	}
+	private final Graph graph = new Graph();
+	private final Vertex startVertex = new Vertex(START_VERTEX_NUMBER);
+	private final Vertex finishVertex = new Vertex(FINISH_VERTEX_NUMBER);
 
-	public void readEdgesFromFile(String fileName)
+	public SchedulingDataAccess(File file) throws IOException
 	{
+		graph.addVertex(startVertex);
+
+		BufferedReader reader = new BufferedReader(new FileReader(file));
 		try
 		{
-			dummyStartVertex = new Vertex(11111);
-			vertices.add(dummyStartVertex);
-			fileReader = new BufferedReader(new FileReader(fileName));
-
-			for (int i = 0; i < 4; i++)
-			{
-				fileReader.readLine();
-			}
-
-			while ((currentLine = fileReader.readLine()) != null)
-			{
-				if (currentLine.equals("CONSTRAINTS"))
-				{
-					readConstraintsFromFile();
-					dummyEndVertex = new Vertex(99999);
-					vertices.add(dummyEndVertex);
-					fileReader.close();
-					break;
-				}
-
-				currentLine = currentLine.replace("\t", " ");
-				StringTokenizer tokenElement = new StringTokenizer(currentLine, " ");
-
-				vertexNumber = Integer.parseInt(tokenElement.nextToken());
-				startVertex = new Vertex(vertexNumber);
-				vertices.add(startVertex);
-
-				int remainingTokens = tokenElement.countTokens();
-				for (int i = 0; i < remainingTokens; i++)
-				{
-					startVertex.setWeight(Integer.parseInt(tokenElement.nextElement().toString()));
-				}
-			}
+			readTasks(reader);
+			readConstraints(reader);
 		}
-		catch (Exception ex)
+		finally
 		{
-			Logger.getLogger(SchedulingDataAccess.class.getName()).log(Level.SEVERE, null, ex);
+			reader.close();
+		}
+
+		graph.addVertex(finishVertex);
+		linkStartAndFinish();
+		createEdges();
+	}
+
+	public Graph getGraph()
+	{
+		return graph;
+	}
+
+	public Vertex getStartVertex()
+	{
+		return startVertex;
+	}
+
+	public Vertex getFinishVertex()
+	{
+		return finishVertex;
+	}
+
+	private void readTasks(BufferedReader reader) throws IOException
+	{
+		for (int i = 0; i < HEADER_LINE_COUNT; i++)
+		{
+			reader.readLine();
+		}
+
+		String line;
+		while ((line = reader.readLine()) != null && !line.trim().equals(CONSTRAINTS_SECTION))
+		{
+			int[] values = LineParser.parseIntegers(line);
+			if (values.length == 0)
+			{
+				continue;
+			}
+
+			Vertex task = new Vertex(values[0]);
+			if (values.length > 1)
+			{
+				task.setWeight(values[values.length - 1]);
+			}
+			graph.addVertex(task);
 		}
 	}
 
-	public void readConstraintsFromFile()
+	private void readConstraints(BufferedReader reader) throws IOException
 	{
-		try
+		String line;
+		while ((line = reader.readLine()) != null && !line.trim().equals(END_SECTION))
 		{
-			while ((currentLine = fileReader.readLine()) != null)
+			int[] values = LineParser.parseIntegers(line);
+			if (values.length == 0)
 			{
-				if (currentLine.equals("END"))
-				{
-					break;
-				}
-
-				currentLine = currentLine.replace("\t", " ");
-				StringTokenizer tokenElement = new StringTokenizer(currentLine, " ");
-				vertexNumber = Integer.parseInt(tokenElement.nextToken());
-				startVertex = Utility.find(vertices, vertexNumber);
-
-				int remainingTokens = tokenElement.countTokens();
-				for (int i = 0; i < remainingTokens; i++)
-				{
-					endVertex = Utility.find(vertices, Integer.parseInt(tokenElement.nextElement().toString()));
-					endVertex.getPredecessorList().add(startVertex);
-					startVertex.getNeighborVertices().add(endVertex);
-				}
-
-				edges.add(new Edge(startVertex, endVertex));
+				continue;
 			}
-		}
-		catch (IOException ex)
-		{
-			Logger.getLogger(SchedulingDataAccess.class.getName()).log(Level.SEVERE, null, ex);
+
+			Vertex task = findTask(values[0]);
+			for (int i = 1; i < values.length; i++)
+			{
+				Vertex successor = findTask(values[i]);
+				task.getSuccessors().add(successor);
+				successor.getPredecessors().add(task);
+			}
 		}
 	}
 
-	public void buildPredecessorSuccessorLinks()
+	private Vertex findTask(int number) throws IOException
 	{
-		for (Vertex vertex : vertices)
-		{
-			if (vertex.getPredecessorList().size() == 0)
-			{
-				if (vertex.getVertexNumber() != 99999 && vertex.getVertexNumber() != 11111)
-				{
-					vertex.getPredecessorList().add(dummyStartVertex);
-				}
-			}
+		Vertex task = graph.findVertex(number);
 
-			if (vertex.getNeighborVertices().size() == 0)
-			{
-				if (vertex.getVertexNumber() != 99999 && vertex.getVertexNumber() != 11111)
-				{
-					vertex.getNeighborVertices().add(dummyEndVertex);
-				}
-			}
+		if (task == null || task == startVertex)
+		{
+			throw new IOException("Unknown task " + number + " in the " + CONSTRAINTS_SECTION + " section");
 		}
 
-		for (Vertex vertex : vertices)
+		return task;
+	}
+
+	private void linkStartAndFinish()
+	{
+		for (Vertex task : graph.getVertices())
 		{
-			if (vertex.getNeighborVertices().size() == 1)
+			if (task == startVertex || task == finishVertex)
 			{
-				if (vertex.getNeighborVertices().get(0).getVertexNumber() == 99999
-						&& vertex.getVertexNumber() != 99999)
-				{
-					dummyEndVertex.getPredecessorList().add(vertex);
-				}
+				continue;
 			}
 
-			if (vertex.getPredecessorList().size() == 1)
+			if (task.getPredecessors().isEmpty())
 			{
-				if (vertex.getPredecessorList().get(0).getVertexNumber() == 11111)
-				{
-					dummyStartVertex.getNeighborVertices().add(vertex);
-				}
+				task.getPredecessors().add(startVertex);
+				startVertex.getSuccessors().add(task);
+			}
+
+			if (task.getSuccessors().isEmpty())
+			{
+				task.getSuccessors().add(finishVertex);
+				finishVertex.getPredecessors().add(task);
 			}
 		}
+	}
 
-		for (Vertex vertex : vertices)
+	private void createEdges()
+	{
+		for (Vertex task : graph.getVertices())
 		{
-			for (Vertex neighborVertex : vertex.getNeighborVertices())
+			for (Vertex successor : task.getSuccessors())
 			{
-				Edge edge = new Edge(vertex, neighborVertex, vertex.getWeight());
-				vertex.getConnectedEdges().add(edge);
+				graph.addEdge(task, successor, task.getWeight());
 			}
-			vertex.setWeight(-99999);
 		}
-
-		schedulingGraph.setVertices(vertices);
-		schedulingGraph.setEdges(edges);
-	}
-
-	public ArrayList<Vertex> getVertices()
-	{
-		return vertices;
-	}
-
-	public void setVertices(ArrayList<Vertex> vertices)
-	{
-		this.vertices = vertices;
-	}
-
-	public Graph getSchedulingGraph()
-	{
-		return schedulingGraph;
-	}
-
-	public void setSchedulingGraph(Graph schedulingGraph)
-	{
-		this.schedulingGraph = schedulingGraph;
 	}
 }

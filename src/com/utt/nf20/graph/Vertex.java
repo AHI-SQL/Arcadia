@@ -1,69 +1,43 @@
-﻿package com.utt.nf20.graph;
+package com.utt.nf20.graph;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Graph vertex used by the legacy graph algorithms.
+ * Vertex of a directed graph. In the scheduling graph, a vertex is a task and its weight is the
+ * task duration.
  *
  * @author ahi
  */
 public class Vertex
 {
-	private int vertexNumber;
-	private static int totalVertexCount;
+	/** State of a vertex during a depth-first search. */
+	public enum Color
+	{
+		/** Not visited yet. */
+		WHITE,
+		/** Being visited: some of its successors are still being explored. */
+		GRAY,
+		/** Visited, together with all its successors. */
+		BLACK
+	}
+
+	private final int number;
 	private int weight;
 	private Vertex predecessor;
-	private ArrayList<Vertex> neighborVertices = new ArrayList<Vertex>();
-	private static ArrayList<Vertex> allVertices = new ArrayList<Vertex>();
-	private ArrayList<Edge> connectedEdges = new ArrayList<Edge>();
-	private ArrayList<Vertex> predecessorList = new ArrayList<Vertex>();
-	private String color;
-	private int discoveryDate;
-	private int finishDate;
+	private Color color = Color.WHITE;
+	private final List<Vertex> predecessors = new ArrayList<Vertex>();
+	private final List<Vertex> successors = new ArrayList<Vertex>();
+	private final List<Edge> outgoingEdges = new ArrayList<Edge>();
 
-	public Vertex()
+	public Vertex(int number)
 	{
-		this.vertexNumber = 0;
-		Vertex.allVertices.add(this);
+		this.number = number;
 	}
 
-	public Vertex(int vertexNumber)
+	public int getNumber()
 	{
-		this.vertexNumber = vertexNumber;
-		totalVertexCount++;
-		Vertex.allVertices.add(this);
-	}
-
-	public Vertex(int vertexNumber, Vertex predecessor)
-	{
-		this.vertexNumber = vertexNumber;
-		this.predecessor = predecessor;
-		totalVertexCount++;
-		Vertex.allVertices.add(this);
-	}
-
-	public Vertex(int vertexNumber, Vertex predecessor, int weight)
-	{
-		this.vertexNumber = vertexNumber;
-		this.predecessor = predecessor;
-		this.weight = weight;
-		totalVertexCount++;
-		Vertex.allVertices.add(this);
-	}
-
-	public int getVertexNumber()
-	{
-		return vertexNumber;
-	}
-
-	public void setVertexNumber(int vertexNumber)
-	{
-		this.vertexNumber = vertexNumber;
-	}
-
-	public static int getTotalVertexCount()
-	{
-		return totalVertexCount;
+		return number;
 	}
 
 	public int getWeight()
@@ -76,6 +50,7 @@ public class Vertex
 		this.weight = weight;
 	}
 
+	/** Predecessor on the longest path found so far (the critical path of the project). */
 	public Vertex getPredecessor()
 	{
 		return predecessor;
@@ -86,63 +61,30 @@ public class Vertex
 		this.predecessor = predecessor;
 	}
 
-	public ArrayList<Vertex> getNeighborVertices()
-	{
-		return neighborVertices;
-	}
-
-	public void setNeighborVertices(ArrayList<Vertex> neighborVertices)
-	{
-		this.neighborVertices = neighborVertices;
-	}
-
-	public ArrayList<Edge> getConnectedEdges()
-	{
-		return connectedEdges;
-	}
-
-	public void setConnectedEdges(ArrayList<Edge> connectedEdges)
-	{
-		this.connectedEdges = connectedEdges;
-	}
-
-	public ArrayList<Vertex> getPredecessorList()
-	{
-		return predecessorList;
-	}
-
-	public void setPredecessorList(ArrayList<Vertex> predecessorList)
-	{
-		this.predecessorList = predecessorList;
-	}
-
-	public String getColor()
+	public Color getColor()
 	{
 		return color;
 	}
 
-	public void setColor(String color)
+	public void setColor(Color color)
 	{
 		this.color = color;
 	}
 
-	public int getDiscoveryDate()
+	/** Vertices that must be finished before this one starts. */
+	public List<Vertex> getPredecessors()
 	{
-		return discoveryDate;
+		return predecessors;
 	}
 
-	public void setDiscoveryDate(int discoveryDate)
+	/** Vertices that can only start once this one is finished. */
+	public List<Vertex> getSuccessors()
 	{
-		this.discoveryDate = discoveryDate;
+		return successors;
 	}
 
-	public int getFinishDate()
+	public List<Edge> getOutgoingEdges()
 	{
-		return finishDate;
-	}
-
-	public void setFinishDate(int finishDate)
-	{
-		this.finishDate = finishDate;
+		return outgoingEdges;
 	}
 }

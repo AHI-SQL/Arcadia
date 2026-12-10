@@ -1,88 +1,105 @@
-﻿package com.utt.nf20.graph;
+package com.utt.nf20.graph;
 
 import com.utt.nf20.dataaccess.SchedulingDataAccess;
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Project-scheduling algorithm based on a topological traversal.
+ * Computes the minimum duration of a project (critical path method).
+ * <p>
+ * A depth-first search gives a topological order of the tasks; the earliest start date of each
+ * task is then propagated in that order. The minimum duration of the project is the earliest
+ * start date of the synthetic FINISH task, that is the length of the longest path from START.
  *
  * @author ahi
  */
 public class SchedulingAlgorithm
 {
-	private SchedulingDataAccess schedulingDataAccess;
-	private int vertexTimestamp;
-	private LinkedList<Vertex> topologicalOrder;
+	private final SchedulingDataAccess schedulingData;
 
-	public SchedulingAlgorithm(String fileName)
+	public SchedulingAlgorithm(File file) throws IOException
 	{
-		topologicalOrder = new LinkedList<Vertex>();
-		schedulingDataAccess = new SchedulingDataAccess(fileName);
+		schedulingData = new SchedulingDataAccess(file);
 	}
 
-	private void depthFirstSearch()
+	/**
+	 * @throws IllegalStateException if the precedence constraints contain a cycle
+	 */
+	public int findMinimumDuration()
 	{
-		for (Vertex vertex : schedulingDataAccess.getVertices())
-		{
-			vertex.setColor("White");
-			vertex.setPredecessor(null);
-		}
+		Map<Vertex, Integer> earliestStart = new HashMap<Vertex, Integer>();
+		earliestStart.put(schedulingData.getStartVertex(), 0);
 
-		for (Vertex vertex : schedulingDataAccess.getVertices())
+		for (Vertex task : sortTopologically())
 		{
-			if (vertex.getColor().equals("White"))
+			Integer start = earliestStart.get(task);
+			if (start == null)
 			{
-				depthFirstVisit(vertex);
+				continue;
 			}
-		}
-	}
 
-	private void depthFirstVisit(Vertex vertex)
-	{
-		vertexTimestamp++;
-		vertex.setDiscoveryDate(vertexTimestamp);
-		vertex.setColor("Gray");
-
-		for (Edge edge : vertex.getConnectedEdges())
-		{
-			if (edge.getDestinationVertex().getColor().equals("White"))
+			for (Edge edge : task.getOutgoingEdges())
 			{
-				edge.getDestinationVertex().setPredecessor(vertex);
-				depthFirstVisit(edge.getDestinationVertex());
-			}
-		}
+				int successorStart = start + edge.getWeight();
+				Integer currentStart = earliestStart.get(edge.getDestination());
 
-		vertex.setColor("Black");
-		vertexTimestamp++;
-		vertex.setFinishDate(vertexTimestamp);
-		topologicalOrder.addFirst(vertex);
-	}
-
-	public int findMaximumDuration()
-	{
-		depthFirstSearch();
-		schedulingDataAccess.getSchedulingGraph().getVertices().get(0).setWeight(0);
-		int maximumDuration = 0;
-		int temporaryMaximumDuration = 0;
-
-		for (Vertex orderedVertex : topologicalOrder)
-		{
-			for (Edge edge : schedulingDataAccess.getSchedulingGraph().getEdgesByVertex(orderedVertex))
-			{
-				if (edge.getDestinationVertex().getWeight() < orderedVertex.getWeight() + edge.getWeight())
+				if (currentStart == null || successorStart > currentStart)
 				{
-					temporaryMaximumDuration = orderedVertex.getWeight() + edge.getWeight();
-					edge.getDestinationVertex().setWeight(temporaryMaximumDuration);
-					edge.getDestinationVertex().setPredecessor(orderedVertex);
-
-					if (temporaryMaximumDuration > maximumDuration)
-					{
-						maximumDuration = temporaryMaximumDuration;
-					}
+					earliestStart.put(edge.getDestination(), successorStart);
+					edge.getDestination().setPredecessor(task);
 				}
 			}
 		}
 
-		return maximumDuration;
+		return earliestStart.get(schedulingData.getFinishVertex());
+	}
+
+	private List<Vertex> sortTopologically()
+	{
+		LinkedList<Vertex> order = new LinkedList<Vertex>();
+
+		for (Vertex task : schedulingData.getGraph().getVertices())
+		{
+			task.setColor(Vertex.Color.WHITE);
+			task.setPredecessor(null);
+		}
+
+		for (Vertex task : schedulingData.getGraph().getVertices())
+		{
+			if (task.getColor() == Vertex.Color.WHITE)
+			{
+				visit(task, order);
+			}
+		}
+
+		return order;
+	}
+
+	private void visit(Vertex task, LinkedList<Vertex> order)
+	{
+		task.setColor(Vertex.Color.GRAY);
+
+		for (Edge edge : task.getOutgoingEdges())
+		{
+			Vertex successor = edge.getDestination();
+
+			if (successor.getColor() == Vertex.Color.GRAY)
+			{
+				throw new IllegalStateException("The precedence constraints contain a cycle through task "
+						+ successor.getNumber());
+			}
+
+			if (successor.getColor() == Vertex.Color.WHITE)
+			{
+				visit(successor, order);
+			}
+		}
+
+		task.setColor(Vertex.Color.BLACK);
+		order.addFirst(task);
 	}
 }

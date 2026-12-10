@@ -1,14 +1,27 @@
-﻿package com.utt.nf20.model;
+package com.utt.nf20.model;
 
+import com.utt.nf20.utility.LineParser;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Arrays;
 
 /**
- * Graph created from an instance file.
+ * Weighted directed graph read from a shortest-path instance file, stored as an adjacency matrix,
+ * with the Bellman-Ford and Dijkstra algorithms.
+ * <p>
+ * Layout of the file:
+ * <pre>
+ * NB_NODES     5
+ * NB_ARCS      10
+ *
+ * LIST_OF_ARCS COST
+ * 0   1   10      (origin node, destination node, cost)
+ * ...
+ * END
+ * </pre>
+ * Nodes are numbered from 0 to NB_NODES - 1.
  *
  * @author HALOUI Amine (ahi)
  * @author JALOUZET Jeremie
@@ -16,82 +29,28 @@ import java.util.ArrayList;
  */
 public class InstanceGraph
 {
-	private File file = null;
-	private int numberOfNodes = 0;
-	private int numberOfArcs = 0;
-	private int[][] adjacencyMatrix = null;
-	int cursor = 0;
-	public static final int INFINITE_COST = 999999999;
+	/** Cost of a missing arc in the matrix, and minimum cost of a node that cannot be reached. */
+	public static final int INFINITE_COST = Integer.MAX_VALUE;
 
-	public InstanceGraph(File file) throws FileNotFoundException, IOException
-	{
-		this.file = file;
-		loadInformationFromFile();
-	}
+	private int numberOfNodes;
+	private int numberOfArcs;
+	private int[][] adjacencyMatrix;
 
-	private int convertStringIntoInteger(String line)
+	public InstanceGraph(File file) throws IOException
 	{
-		String stringOnlyWithNumbers = "";
-		for (int i = 0; i < line.length(); i++)
+		BufferedReader reader = new BufferedReader(new FileReader(file));
+		try
 		{
-			if (Character.isDigit(line.charAt(i)) || line.charAt(i) == '-')
-			{
-				stringOnlyWithNumbers += line.charAt(i);
-			}
+			load(reader);
 		}
-		return Integer.parseInt(stringOnlyWithNumbers);
-	}
-
-	private void moveCursorToNextNumber(String line)
-	{
-		boolean stop = false;
-		while (!stop && cursor < line.length())
+		finally
 		{
-			if (Character.isDigit(line.charAt(cursor)) || line.charAt(cursor) == '-')
-			{
-				stop = true;
-			}
-			else
-			{
-				cursor++;
-			}
+			reader.close();
 		}
-	}
 
-	private String getAttributeValueFromString(String line)
-	{
-		String value = "";
-		boolean stop = false;
-		while (!stop && cursor < line.length())
+		if (adjacencyMatrix == null)
 		{
-			if (Character.isDigit(line.charAt(cursor)) || line.charAt(cursor) == '-')
-			{
-				value += line.charAt(cursor);
-			}
-			else
-			{
-				stop = true;
-			}
-			cursor++;
-		}
-		return value;
-	}
-
-	private void addEdge(String line)
-	{
-		cursor = 0;
-
-		int origin = Integer.parseInt(getAttributeValueFromString(line));
-		moveCursorToNextNumber(line);
-
-		int destination = Integer.parseInt(getAttributeValueFromString(line));
-		moveCursorToNextNumber(line);
-
-		int cost = Integer.parseInt(getAttributeValueFromString(line));
-
-		if (cost != 0)
-		{
-			adjacencyMatrix[origin][destination] = cost;
+			throw new IOException("No LIST_OF_ARCS section in " + file.getName());
 		}
 	}
 
@@ -105,152 +64,184 @@ public class InstanceGraph
 		return numberOfArcs;
 	}
 
+	/** Cost of the arc from origin to destination, or {@link #INFINITE_COST} if there is none. */
 	public int[][] getAdjacencyMatrix()
 	{
 		return adjacencyMatrix;
 	}
 
-	private void loadInformationFromFile() throws FileNotFoundException, IOException
+	private void load(BufferedReader reader) throws IOException
 	{
-		BufferedReader fileReader = new BufferedReader(new FileReader(file));
 		String line;
-		while ((line = fileReader.readLine()) != null)
+		while ((line = reader.readLine()) != null)
 		{
-			if (line.startsWith("NB_NODES"))
+			try
 			{
-				String value = line.substring("NB_NODES".length());
-				numberOfNodes = convertStringIntoInteger(value);
-			}
-			else if (line.startsWith("NB_ARCS"))
-			{
-				String value = line.substring("NB_ARCS".length());
-				numberOfArcs = convertStringIntoInteger(value);
-			}
-			else if (line.startsWith("LIST_OF_ARCS"))
-			{
-				line = fileReader.readLine();
-
-				adjacencyMatrix = new int[numberOfNodes][numberOfNodes];
-				for (int i = 0; i < adjacencyMatrix.length; i++)
+				if (line.startsWith("NB_NODES"))
 				{
-					for (int j = 0; j < adjacencyMatrix[i].length; j++)
-					{
-						adjacencyMatrix[i][j] = INFINITE_COST;
-					}
+					numberOfNodes = LineParser.parseFirstInteger(line);
 				}
-
-				while (!line.startsWith("END"))
+				else if (line.startsWith("NB_ARCS"))
 				{
-					addEdge(line);
-					line = fileReader.readLine();
+					numberOfArcs = LineParser.parseFirstInteger(line);
 				}
+				else if (line.startsWith("LIST_OF_ARCS"))
+				{
+					readArcs(reader);
+				}
+			}
+			catch (IllegalArgumentException ex)
+			{
+				throw new IOException(ex.getMessage(), ex);
 			}
 		}
-		fileReader.close();
 	}
 
-	public int[] runBellmanAlgorithm(int initialNode)
+	private void readArcs(BufferedReader reader) throws IOException
+	{
+		if (numberOfNodes <= 0)
+		{
+			throw new IOException("NB_NODES must be given, and positive, before LIST_OF_ARCS");
+		}
+
+		adjacencyMatrix = new int[numberOfNodes][numberOfNodes];
+		for (int[] row : adjacencyMatrix)
+		{
+			Arrays.fill(row, INFINITE_COST);
+		}
+
+		String line;
+		while ((line = reader.readLine()) != null && !line.trim().startsWith("END"))
+		{
+			int[] values = LineParser.parseIntegers(line);
+			if (values.length == 0)
+			{
+				continue;
+			}
+			if (values.length < 3)
+			{
+				throw new IOException("Invalid arc, expected origin, destination and cost: " + line);
+			}
+
+			int origin = values[0];
+			int destination = values[1];
+			if (!isNode(origin) || !isNode(destination))
+			{
+				throw new IOException("Arc outside nodes 0 to " + (numberOfNodes - 1) + ": " + line);
+			}
+
+			adjacencyMatrix[origin][destination] = values[2];
+		}
+	}
+
+	private boolean isNode(int node)
+	{
+		return node >= 0 && node < numberOfNodes;
+	}
+
+	private boolean hasArc(int origin, int destination)
+	{
+		return adjacencyMatrix[origin][destination] != INFINITE_COST;
+	}
+
+	private int[] createInitialCosts(int initialNode)
 	{
 		int[] minimalCosts = new int[numberOfNodes];
-		for (int i = 0; i < numberOfNodes; i++)
-		{
-			minimalCosts[i] = INFINITE_COST;
-		}
+		Arrays.fill(minimalCosts, INFINITE_COST);
 		minimalCosts[initialNode] = 0;
-		boolean found;
-		do
-		{
-			found = false;
-			for (int y = 0; y < minimalCosts.length; y++)
-			{
-				int[] predecessors = findPredecessors(y);
-				for (int i = 0; i < predecessors.length; i++)
-				{
-					int x = predecessors[i];
-					if (minimalCosts[x] + adjacencyMatrix[x][y] < minimalCosts[y])
-					{
-						minimalCosts[y] = minimalCosts[x] + adjacencyMatrix[x][y];
-						found = true;
-					}
-				}
-			}
-		}
-		while (found);
 		return minimalCosts;
 	}
 
+	/**
+	 * Minimum cost from the initial node to every node; negative costs are allowed.
+	 *
+	 * @throws IllegalStateException if a negative-cost cycle can be reached from the initial node
+	 */
+	public int[] runBellmanAlgorithm(int initialNode)
+	{
+		int[] minimalCosts = createInitialCosts(initialNode);
+
+		// Without a negative cycle, the costs no longer change after numberOfNodes - 1 passes.
+		for (int pass = 0; pass < numberOfNodes; pass++)
+		{
+			boolean changed = false;
+
+			for (int x = 0; x < numberOfNodes; x++)
+			{
+				if (minimalCosts[x] == INFINITE_COST)
+				{
+					continue;
+				}
+
+				for (int y = 0; y < numberOfNodes; y++)
+				{
+					if (hasArc(x, y) && minimalCosts[x] + adjacencyMatrix[x][y] < minimalCosts[y])
+					{
+						minimalCosts[y] = minimalCosts[x] + adjacencyMatrix[x][y];
+						changed = true;
+					}
+				}
+			}
+
+			if (!changed)
+			{
+				return minimalCosts;
+			}
+		}
+
+		throw new IllegalStateException("The graph contains a negative-cost cycle reachable from node " + initialNode);
+	}
+
+	/**
+	 * Minimum cost from the initial node to every node.
+	 *
+	 * @throws IllegalStateException if the graph has a negative-cost arc: use Bellman-Ford instead
+	 */
 	public int[] runDijkstraAlgorithm(int initialNode)
 	{
-		int[] minimalCosts = new int[numberOfNodes];
-		boolean[] visitedNodes = new boolean[numberOfNodes];
-		for (int i = 0; i < numberOfNodes; i++)
+		for (int x = 0; x < numberOfNodes; x++)
 		{
-			minimalCosts[i] = INFINITE_COST;
-			visitedNodes[i] = false;
+			for (int y = 0; y < numberOfNodes; y++)
+			{
+				if (hasArc(x, y) && adjacencyMatrix[x][y] < 0)
+				{
+					throw new IllegalStateException("Dijkstra's algorithm needs non-negative costs; arc "
+							+ x + " -> " + y + " costs " + adjacencyMatrix[x][y] + ". Use Bellman-Ford.");
+				}
+			}
 		}
-		minimalCosts[initialNode] = 0;
-		int min = INFINITE_COST;
-		int x = 0;
-		int y = 0;
+
+		int[] minimalCosts = createInitialCosts(initialNode);
+		boolean[] visitedNodes = new boolean[numberOfNodes];
 
 		for (int k = 0; k < numberOfNodes; k++)
 		{
-			min = INFINITE_COST;
-			for (y = 0; y < numberOfNodes; y++)
+			// Closest node not visited yet; stop when the remaining nodes cannot be reached.
+			int x = -1;
+			for (int y = 0; y < numberOfNodes; y++)
 			{
-				if (!visitedNodes[y] && minimalCosts[y] < min)
+				if (!visitedNodes[y] && minimalCosts[y] != INFINITE_COST
+						&& (x == -1 || minimalCosts[y] < minimalCosts[x]))
 				{
 					x = y;
-					min = minimalCosts[y];
 				}
 			}
+			if (x == -1)
+			{
+				break;
+			}
+
 			visitedNodes[x] = true;
-			int[] successors = findSuccessors(x);
-			for (int i = 0; i < successors.length; i++)
+
+			for (int y = 0; y < numberOfNodes; y++)
 			{
-				y = successors[i];
-				if (min + adjacencyMatrix[x][y] < minimalCosts[y])
+				if (hasArc(x, y) && minimalCosts[x] + adjacencyMatrix[x][y] < minimalCosts[y])
 				{
-					minimalCosts[y] = min + adjacencyMatrix[x][y];
+					minimalCosts[y] = minimalCosts[x] + adjacencyMatrix[x][y];
 				}
 			}
 		}
+
 		return minimalCosts;
-	}
-
-	private int[] findPredecessors(int node)
-	{
-		ArrayList<Integer> predecessors = new ArrayList<Integer>();
-		for (int i = 0; i < adjacencyMatrix.length; i++)
-		{
-			if (adjacencyMatrix[i][node] != INFINITE_COST)
-			{
-				predecessors.add(i);
-			}
-		}
-		return copyListIntoArray(predecessors);
-	}
-
-	private int[] findSuccessors(int node)
-	{
-		ArrayList<Integer> successors = new ArrayList<Integer>();
-		for (int i = 0; i < adjacencyMatrix.length; i++)
-		{
-			if (adjacencyMatrix[node][i] != INFINITE_COST)
-			{
-				successors.add(i);
-			}
-		}
-		return copyListIntoArray(successors);
-	}
-
-	private int[] copyListIntoArray(ArrayList<Integer> values)
-	{
-		int[] array = new int[values.size()];
-		for (int i = 0; i < array.length; i++)
-		{
-			array[i] = values.get(i);
-		}
-		return array;
 	}
 }

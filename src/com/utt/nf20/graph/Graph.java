@@ -1,67 +1,40 @@
-﻿package com.utt.nf20.graph;
+package com.utt.nf20.graph;
 
 import java.util.ArrayList;
-import java.util.LinkedList;
+import java.util.List;
 
 /**
- * Generic graph structure used by the legacy algorithms.
+ * Directed graph made of {@link Vertex} objects; each vertex holds its outgoing edges.
  *
  * @author ahi
  */
 public class Graph
 {
-	private ArrayList<Vertex> vertices;
-	private ArrayList<Edge> edges;
+	private final List<Vertex> vertices = new ArrayList<Vertex>();
 
-	public Graph()
-	{
-		this.vertices = new ArrayList<Vertex>();
-		this.edges = new ArrayList<Edge>();
-	}
-
-	public Graph(ArrayList<Vertex> vertices, ArrayList<Edge> edges)
-	{
-		this.vertices = vertices;
-		this.edges = edges;
-	}
-
-	public ArrayList<Vertex> getVertices()
+	public List<Vertex> getVertices()
 	{
 		return vertices;
 	}
 
-	public void setVertices(ArrayList<Vertex> vertices)
+	public void addVertex(Vertex vertex)
 	{
-		this.vertices = vertices;
+		vertices.add(vertex);
 	}
 
-	public ArrayList<Edge> getEdges()
+	public void addEdge(Vertex origin, Vertex destination, int weight)
 	{
-		return edges;
+		origin.getOutgoingEdges().add(new Edge(origin, destination, weight));
 	}
 
-	public void setEdges(ArrayList<Edge> edges)
+	/**
+	 * Returns the vertex with this number, or {@code null} if the graph has none.
+	 */
+	public Vertex findVertex(int number)
 	{
-		this.edges = edges;
-	}
-
-	public ArrayList<Edge> getEdgesByVertex(Vertex vertex)
-	{
-		LinkedList<Edge> temporaryEdges = new LinkedList<Edge>();
-
-		for (Edge edge : vertex.getConnectedEdges())
+		for (Vertex vertex : vertices)
 		{
-			temporaryEdges.add(edge);
-		}
-
-		return new ArrayList<Edge>(temporaryEdges);
-	}
-
-	public Vertex findVertex(int vertexNumber)
-	{
-		for (Vertex vertex : getVertices())
-		{
-			if (vertexNumber == vertex.getVertexNumber())
+			if (vertex.getNumber() == number)
 			{
 				return vertex;
 			}
