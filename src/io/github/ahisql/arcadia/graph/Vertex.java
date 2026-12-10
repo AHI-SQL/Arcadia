@@ -1,4 +1,4 @@
-package com.utt.nf20.graph;
+package io.github.ahisql.arcadia.graph;
 
 import java.util.ArrayList;
 import java.util.List;

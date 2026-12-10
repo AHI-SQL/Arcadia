@@ -1,6 +1,6 @@
-package com.utt.nf20.model;
+package io.github.ahisql.arcadia.model;
 
-import com.utt.nf20.utility.LineParser;
+import io.github.ahisql.arcadia.utility.LineParser;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;

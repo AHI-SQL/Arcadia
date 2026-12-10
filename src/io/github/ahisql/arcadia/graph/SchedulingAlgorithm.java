@@ -1,6 +1,6 @@
-package com.utt.nf20.graph;
+package io.github.ahisql.arcadia.graph;
 
-import com.utt.nf20.dataaccess.SchedulingDataAccess;
+import io.github.ahisql.arcadia.dataaccess.SchedulingDataAccess;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;

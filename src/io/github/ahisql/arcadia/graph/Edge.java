@@ -1,4 +1,4 @@
-package com.utt.nf20.graph;
+package io.github.ahisql.arcadia.graph;
 
 /**
  * Weighted directed edge from an origin vertex to a destination vertex.

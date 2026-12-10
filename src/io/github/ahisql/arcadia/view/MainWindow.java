@@ -1,7 +1,7 @@
-package com.utt.nf20.view;
+package io.github.ahisql.arcadia.view;
 
-import com.utt.nf20.graph.SchedulingAlgorithm;
-import com.utt.nf20.model.InstanceGraph;
+import io.github.ahisql.arcadia.graph.SchedulingAlgorithm;
+import io.github.ahisql.arcadia.model.InstanceGraph;
 import java.io.File;
 import java.io.IOException;
 import java.util.logging.Level;
@@ -173,7 +173,7 @@ public final class MainWindow extends javax.swing.JFrame
 		authorsLabel = new javax.swing.JLabel();
 
 		setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-		setTitle("NF20: Shortest Path");
+		setTitle("Arcadia");
 		setResizable(false);
 
 		shortestPathPanel.setBorder(javax.swing.BorderFactory.createEtchedBorder());
@@ -420,7 +420,7 @@ public final class MainWindow extends javax.swing.JFrame
 
 		projectTitleLabel.setFont(new java.awt.Font("Calibri", 1, 24));
 		projectTitleLabel.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-		projectTitleLabel.setText("NF20 Project");
+		projectTitleLabel.setText("Arcadia");
 
 		javax.swing.GroupLayout titlePanelLayout = new javax.swing.GroupLayout(titlePanel);
 		titlePanel.setLayout(titlePanelLayout);

@@ -7,7 +7,7 @@
   </NonVisualComponents>
   <Properties>
     <Property name="defaultCloseOperation" type="int" value="3"/>
-    <Property name="title" type="java.lang.String" value="NF20: Shortest Path"/>
+    <Property name="title" type="java.lang.String" value="Arcadia"/>
     <Property name="resizable" type="boolean" value="false"/>
   </Properties>
   <SyntheticProperties>
@@ -530,7 +530,7 @@
                   <Font name="Calibri" size="24" style="1"/>
                 </Property>
                 <Property name="horizontalAlignment" type="int" value="0"/>
-                <Property name="text" type="java.lang.String" value="NF20 Project"/>
+                <Property name="text" type="java.lang.String" value="Arcadia"/>
               </Properties>
             </Component>
           </SubComponents>

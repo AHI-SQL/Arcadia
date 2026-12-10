@@ -1,8 +1,8 @@
-# NF20 Project
+# Arcadia
 
 ## Overview
 
-NF20 Project is a desktop Java application originally built in a university context to study graph theory and project scheduling. The application provides a Swing-based graphical interface that lets a user load problem instances from data files and then run classical graph-processing routines on them.
+Arcadia is a desktop Java application, first written in 2011 for the NF20 course of the Université de Technologie de Troyes (UTT), to study shortest paths and project scheduling. The application provides a Swing-based graphical interface that lets a user load problem instances from data files and then run classical graph-processing routines on them.
 
 The repository currently contains two main functional areas:
 
@@ -31,7 +31,7 @@ Two algorithms are exposed through the interface:
 - Bellman-Ford
 - Dijkstra
 
-Both algorithms are implemented in `src/com/utt/nf20/model/InstanceGraph.java`.
+Both algorithms are implemented in `src/io/github/ahisql/arcadia/model/InstanceGraph.java`.
 
 ### 2. Project Scheduling Tab
 
@@ -41,16 +41,16 @@ This is used to estimate the minimum total duration of a project under task prec
 
 The main entry point for this workflow is:
 
-- `src/com/utt/nf20/graph/SchedulingAlgorithm.java`
+- `src/io/github/ahisql/arcadia/graph/SchedulingAlgorithm.java`
 
 The supporting file parser is:
 
-- `src/com/utt/nf20/dataaccess/SchedulingDataAccess.java`
+- `src/io/github/ahisql/arcadia/dataaccess/SchedulingDataAccess.java`
 
 ## Architecture
 
 ```text
-src/com/utt/nf20/
+src/io/github/ahisql/arcadia/
 |-- view/MainWindow.java, MainWindow.form    Swing window (NetBeans form)
 |-- model/InstanceGraph.java                 shortest paths: adjacency matrix, Bellman-Ford, Dijkstra
 |-- graph/Graph.java, Vertex.java, Edge.java directed graph used by the scheduling feature
@@ -119,11 +119,11 @@ A file that does not follow this layout (missing section, arc outside the nodes,
 
 ## Build And Run
 
-NetBeans / Ant project, Java 11 or later, main class `com.utt.nf20.view.MainWindow`.
+NetBeans / Ant project, Java 11 or later, main class `io.github.ahisql.arcadia.view.MainWindow`.
 
 ```bash
 ant clean jar
-java -jar dist/NF20_Project.jar
+java -jar dist/Arcadia.jar
 ```
 
 In the window, choose a `.dat` file in the `Shortest Path` tab or in the `Project Scheduling` tab, then run an algorithm.
